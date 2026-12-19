@@ -29,3 +29,43 @@ for i in ids[:2]:
     print('Actual xG',found)
     if found:
         break
+
+
+# Check a live ESPN match first, otherwise a completed fixture, without
+# treating an estimate, a shot count or missing data as measured xG.
+def inspect_summary(league,board):
+    import re
+    events=board.get('events',[])
+    fixture=next((e for state in ('in','post') for e in events
+                  if e.get('status',{}).get('type',{}).get('state')==state),None)
+    if not fixture:
+        print('Detail unavailable',league)
+        return
+    eid=str(fixture.get('id',''))
+    if not eid.isdigit():
+        return
+    print('Fixture',league,eid,fixture.get('name'),fixture['status']['type']['state'])
+    obj=read('Summary '+league,root+league+'/summary?event='+eid)
+    if not obj:
+        return
+    def walk(x,path=''):
+        if isinstance(x,dict):
+            for key,value in x.items():
+                if re.search(r'expected[ _-]*goals?|^xg$',key,re.I):
+                    print('xG key',path,key,str(value)[:50])
+                if isinstance(value,str) and re.fullmatch(r'expected[ _-]*goals?(?: \(xG\))?|xg',value,re.I):
+                    print('xG label',path,key,value,x.get('displayValue'))
+                if isinstance(value,(list,dict)):
+                    walk(value,path+'/'+key)
+        elif isinstance(x,list):
+            for i,item in enumerate(x):
+                walk(item,path+'/'+str(i))
+    walk(obj)
+    for team in obj.get('boxscore',{}).get('teams',[]):
+        stats=team.get('statistics',[])
+        print('Team stats',team.get('team',{}).get('displayName'),
+              ','.join(str(t.get('name')) for t in stats))
+root='https://site.api.espn.com/apis/site/v2/sports/soccer/'
+for league in ('ita.1','tur.1','eng.1'):
+    board=esp if league=='tur.1' else read('Board '+league,root+league+'/scoreboard?dates='+today.strftime('%Y%m%d'))
+    inspect_summary(league,board)
