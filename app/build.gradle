@@ -6,8 +6,8 @@ android {
         applicationId 'tr.kaya.macxg'
         minSdk 24
         targetSdk 34
-        versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
-        versionName "1.0.${versionCode}"
+        versionCode = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionName = "1.0.${versionCode}"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
