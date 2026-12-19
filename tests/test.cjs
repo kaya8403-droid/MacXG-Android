@@ -31,5 +31,14 @@ async function run(){
  assert.equal(count,6);assert.equal(r.source,'ESPN');assert.equal(r.matches.length,1);
  assert.equal(r.matches[0].h.name,'İstanbul ŞĞÜ');assert.equal(r.matches[0].state,'live');assert(errors.has(403));
  assert.equal(await real(r.matches[0]),null);
+ const match={id:45,startTimestamp:Date.parse(event.date)/1000,status:{type:'inprogress'},homeTeam:{id:12,name:'İstanbul ŞĞÜ'},awayTeam:{id:13,name:'İstanbul ŞĞÜ'},tournament:{uniqueTournament:{id:52}}};
+ const feed=liveEvents({events:[match,{...match,tournament:{uniqueTournament:{id:99999}}}]});
+ assert.equal(feed.length,1);
+ assert.equal(integrateLive(r.matches,feed,'2026-12-19').added,1);
+ assert.equal(r.matches.length,1);assert.equal(r.matches[0].liveSource.id,45);
+ assert.equal(integrateLive([],feed,'2026-12-20').added,0);
+ assert.equal(integrateLive(r.matches,[{...feed[0],h:{name:'Başka'}}],'2026-12-19').unmatched,1);
+ global.Native={get(url,id){window.__nativeCb(id,204,'')}};
+ const empty=await request(liveUrl);assert.equal(empty.code,204);assert.equal(empty.bytes,0);assert.match(empty.error,/boş/);
  console.log('OK — tarih, formül, xG, sıralama, kanal, önbellek, köprü, ESPN yedeği');
 }

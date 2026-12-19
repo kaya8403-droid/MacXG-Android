@@ -56,7 +56,7 @@ public final class MainActivity extends Activity {
             URL u = new URL(url);
             String host = u.getHost();
             boolean ok = (host.equals("www.sofascore.com") &&
-                (u.getPath().startsWith("/api/v1/") || u.getPath().equals("/tr/")))
+                (u.getPath().startsWith("/api/v1/") || u.getPath().equals("/tr")))
                 || (host.equals("site.api.espn.com") && u.getPath().startsWith("/apis/"))
                 || host.equals("a.espncdn.com");
             if (!ok || !"https".equals(u.getProtocol()) || u.getUserInfo()!=null || u.getPort()!=-1)

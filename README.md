@@ -57,3 +57,8 @@ gradle :app:assembleDebug
 - app/src/main/assets/data.js URL'ler, önbellek, ayrıştırma ve hesaplamaları içerir.
 - app/src/main/res/drawable/icon.xml vektör simgesidir.
 - tests klasörü Android gerektirmeyen örnek veri testlerini içerir.
+
+
+## Canlı liste v2
+
+Günlük fikstürden bağımsız canlı liste sorgusu yapılır. ESPN satırına Sofascore verisi yalnızca lig, başlangıç zamanı ve iki takımın sadeleştirilmiş adları tek bir eşleşme verirse eklenir. Tanı panelinde logo istekleri yer almaz. GitHub bağlantı testi gözlem amaçlıdır. Sonuç telefondan farklı olabilir.

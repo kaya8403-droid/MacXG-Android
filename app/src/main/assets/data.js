@@ -53,11 +53,11 @@ function request(url,kind='json',force=false){
     }else{
      raw=new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0)));
      if(code===200)data=kind==='text'?raw:JSON.parse(raw);
-     else error=error||raw||'Yanıt alınamadı';
+     else error=code===204?'İçerik yok (boş yanıt)':error||raw||'Yanıt alınamadı';
     }
    }catch(e){error='Yanıt okunamadı '+raw.slice(0,60)}
    const info={url,code,bytes,ms:Date.now()-start,error:error.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,95)};
-   historyLog.unshift(info);historyLog.length=Math.min(100,historyLog.length);
+   if(kind!=='image')historyLog.unshift(info);historyLog.length=Math.min(100,historyLog.length);
    resolve({...info,data});
   };
   try{Native.get(url,id)}catch(e){pending[id](0,'','Android köprüsü yok')}
@@ -185,4 +185,36 @@ async function workers(items,n,fn){
  await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{
   while(next<items.length)await fn(items[next++]);
  }));
+}
+const liveUrl=S+'/sport/football/events/live';
+function liveEvents(data){
+ const out=[];
+ if(!Array.isArray(data?.events))return out;
+ for(const e of data.events){
+  const league=leagues.find(l=>l[0]===Number(e.tournament?.uniqueTournament?.id??e.uniqueTournament?.id));
+  if(!league)continue;
+  const m=parseEvent(e,league,true);
+  if(m?.state==='live')out.push(m);
+ }
+ return out;
+}
+function teamKey(name){
+ return name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i')
+  .replace(/\b(fc|afc|sk|fk|cf|sc)\b/g,'').replace(/[^a-z0-9]/g,'');
+}
+function integrateLive(rows,events,date){
+ let added=0,unmatched=0;
+ for(const m of events){
+  if(day(m.time)!==date)continue;
+  if(rows.some(r=>r.so&&r.id===m.id))continue;
+  const same=rows.filter(r=>!r.so&&r.l[0]===m.l[0]&&Math.abs(r.time-m.time)<60000);
+  if(!same.length){rows.push(m);added++;continue}
+  const exact=same.filter(r=>['h','a'].every(k=>teamKey(m[k].name)&&teamKey(m[k].name)===teamKey(r[k].name)));
+  if(exact.length!==1){unmatched++;continue}
+  const r=exact[0];
+  r.liveSource=m;
+  r.state='live';
+  added++;
+ }
+ return {added,unmatched};
 }
