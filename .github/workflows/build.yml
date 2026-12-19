@@ -1,0 +1,78 @@
+name: Mac xG APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - 'app/**'
+      - 'tests/**'
+      - '*.gradle'
+      - '.github/workflows/build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Veri ve ekran testleri
+        run: |
+          node tests/test.cjs
+          node tests/ui.cjs
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Release derle ve imzayı doğrula
+        shell: bash
+        env:
+          SIGNING_KEY: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export KEYSTORE_PATH="$RUNNER_TEMP/macxg.jks"
+          trap 'rm -f "$KEYSTORE_PATH"' EXIT
+          if [[ -z "$SIGNING_KEY$KEY_ALIAS$STORE_PASSWORD$KEY_PASSWORD" ]]; then
+            echo "::warning::Tek kullanımlık test imzası. Güncelleme için kalıcı anahtar ayarlayın."
+            export KEY_ALIAS=macxg
+            STORE_PASSWORD="$(openssl rand -hex 24)"
+            export STORE_PASSWORD
+            export KEY_PASSWORD="$STORE_PASSWORD"
+            keytool -genkeypair -noprompt -storetype JKS -keystore "$KEYSTORE_PATH" \
+              -alias "$KEY_ALIAS" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD \
+              -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Mac xG Test"
+            NAME=MacXG-test-release
+          else
+            : "${SIGNING_KEY:?KEYSTORE_BASE64 eksik}" "${STORE_PASSWORD:?STORE_PASSWORD eksik}"
+            : "${KEY_ALIAS:?KEY_ALIAS eksik}" "${KEY_PASSWORD:?KEY_PASSWORD eksik}"
+            printf '%s' "$SIGNING_KEY" | base64 --decode > "$KEYSTORE_PATH"
+            NAME=MacXG-release
+          fi
+          unset SIGNING_KEY
+          gradle --no-daemon :app:assembleRelease
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/$NAME.apk"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs "dist/$NAME.apk"
+          echo "APK_NAME=$NAME" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APK_NAME }}
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 14

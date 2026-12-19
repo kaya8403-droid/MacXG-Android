@@ -1,0 +1,35 @@
+const assert=require('node:assert/strict'), fs=require('node:fs');
+global.window=global;
+const memory=new Map();
+global.localStorage={getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)};
+const source=fs.readFileSync(__dirname+'/../app/src/main/assets/data.js','utf8');
+eval(source+'\n('+run.toString()+')().catch(e=>{console.error(e);process.exitCode=1})');
+async function run(){
+ assert.equal(leagues.length,10);
+ assert.equal(day(Date.parse('2026-12-31T21:00Z')),'2027-01-01');
+ assert.equal(shift('2027-01-01',-1),'2026-12-31');
+ let h={matches:2,expectedGoals:4,expectedGoalsAgainst:2,goalsScored:6,goalsConceded:1};
+ let a={matches:4,expectedGoals:4,expectedGoalsAgainst:4,goalsScored:8,goalsConceded:4};
+ assert.deepEqual(estimate(h,a),pair(1.5,1));
+ delete h.expectedGoalsAgainst;
+ assert.deepEqual(estimate(h,a),pair(2,1.25,true));
+ assert.equal(estimate(null,a),null);
+ assert.equal(estimate({matches:0},a),null);
+ let json={statistics:[{period:'ALL',groups:[{statisticsItems:[{key:'expectedGoals',homeValue:0,awayValue:1.4}]}]}]};
+ assert.deepEqual(actual(json),pair(0,1.4));
+ json.statistics[0].period='1ST';assert.equal(actual(json),null);
+ const x={time:2,pred:pair(1,3),real:pair(0,0)},y={time:1,pred:pair(1,1)};
+ assert.equal(sorted([x,y],0)[0],y);assert.equal(sorted([x,y],1)[0],x);assert.equal(sorted([x,y],2)[0],x);
+ assert.deepEqual(channels(['TOD','TRT 1','tabii'],leagues[0]),['TRT 1','TOD, tabii',false]);
+ assert.equal(channels([],leagues[7])[2],true);
+ save('old',42,-1);assert.equal(read('old'),undefined);
+ save('forever',0,0);assert.equal(read('forever'),0);
+ const event={id:5,date:'2026-12-18T21:10:00Z',status:{type:{state:'in'}},competitions:[{competitors:['home','away'].map((side,i)=>({homeAway:side,team:{id:i+1,displayName:'İstanbul ŞĞÜ'}}))}]};
+ let count=0;
+ global.Native={get(url,id){count++;const so=url.startsWith(S);window.__nativeCb(id,so?403:200,Buffer.from(so?'Forbidden':JSON.stringify({events:[event,{...event,id:7,date:'2026-12-19T21:00:00Z'}]})).toString('base64'))}};
+ let errors=new Set(),r=await fixtures(leagues[0],'2026-12-19',true,(_,code)=>errors.add(code));
+ assert.equal(count,6);assert.equal(r.source,'ESPN');assert.equal(r.matches.length,1);
+ assert.equal(r.matches[0].h.name,'İstanbul ŞĞÜ');assert.equal(r.matches[0].state,'live');assert(errors.has(403));
+ assert.equal(await real(r.matches[0]),null);
+ console.log('OK — tarih, formül, xG, sıralama, kanal, önbellek, köprü, ESPN yedeği');
+}
