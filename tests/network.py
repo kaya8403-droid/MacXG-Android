@@ -66,6 +66,27 @@ def inspect_summary(league,board):
         print('Team stats',team.get('team',{}).get('displayName'),
               ','.join(str(t.get('name')) for t in stats))
 root='https://site.api.espn.com/apis/site/v2/sports/soccer/'
+# Yesterday's results are available even before the first kickoff today.
+def check_teams(league, board):
+    events=board.get('events',[])
+    e=next((m for m in events if m.get('status',{}).get('type',{}).get('state')=='post'),None)
+    if not e:
+        return
+    print('Finished',e['name'],e['id'])
+    c=e['competitions'][0]
+    for t in c['competitors']:
+        ids=[str(x) for x in (e['id'],c['id'],t['id'])]
+        if not all(x.isdigit() for x in ids):continue
+        url='https://sports.core.api.espn.com/v2/sports/soccer/leagues/'+league+'/events/'+ids[0]+'/competitions/'+ids[1]+'/competitors/'+ids[2]+'/statistics'
+        data=read('Core '+t['homeAway'],url)
+        print('Structure',list(data.keys()))
+        for category in data.get('splits',{}).get('categories',[]):
+            print('Stats',category.get('name'),[s.get('name') for s in category.get('stats',[])])
+            for stat in category.get('stats',[]):
+                if 'expected' in str(stat.get('name')).lower():
+                    print('Expected',t['team']['displayName'],stat)
+yesterday=today-datetime.timedelta(days=1)
 for league in ('ita.1','tur.1','eng.1'):
-    board=esp if league=='tur.1' else read('Board '+league,root+league+'/scoreboard?dates='+today.strftime('%Y%m%d'))
+    board=read('Board '+league,root+league+'/scoreboard?dates='+yesterday.strftime('%Y%m%d'))
     inspect_summary(league,board)
+    check_teams(league,board)
