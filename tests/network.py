@@ -42,6 +42,19 @@ def test_game(league,e):
         if not all(x.isdigit() for x in ids):return
         url=core+league+'/events/'+ids[0]+'/competitions/'+ids[1]+'/competitors/'+ids[2]+'/statistics'
         responses[url]=read('ESPN '+t['homeAway'],url)
+    if league=='tur.1':
+        local=datetime.datetime.fromisoformat(e['date'].replace('Z','+00:00')).astimezone(ZoneInfo('Europe/Istanbul'))
+        date=local.strftime('%d/%m/%Y')
+        base365='https://webws.365scores.com/web/'
+        opts='?appTypeId=5&langId=1&timezoneName=Europe/Istanbul&'
+        url=base365+'games/allscores/'+opts+'sports=1&competitions=78&startDate='+date+'&endDate='+date
+        events=[g for g in read('365 board',url).get('games',[]) if g.get('competitionId')==78]
+        responses[url]={'games':events}
+        for game in events:
+            start=datetime.datetime.fromisoformat(game['startTime'].replace('Z','+00:00'))
+            if abs((start-local).total_seconds())<60 and isinstance(game.get('id'),int):
+                stats=base365+'game/stats/'+opts+'games='+str(game['id'])
+                responses[stats]=read('365 stats',stats)
     subprocess.run(['node','tests/replay.cjs'],input=json.dumps([league,e,responses]),text=True,check=True)
 yesterday=today-datetime.timedelta(days=1)
 for league in ('ita.1','tur.1','eng.1','esp.1','ger.1','fra.1'):

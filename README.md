@@ -66,3 +66,7 @@ Günlük fikstürden bağımsız canlı liste sorgusu yapılır. ESPN satırına
 ## V3 • Maç bazında takım xG
 
 ESPN maç kimliği, müsabaka kimliği ve iki katılımcının kimlikleri fikstürden okunur. Her iki takım için ayrı istatistik alınır. Yalnızca splits.categories[].stats[] içindeki expectedGoals değeri kullanılır. Rakibin expectedGoalsConceded verisi varsa karşılaştırılır. Fark 0,01 üzerindeyse veya bir takımın xG değeri yoksa gerçek toplam gösterilmez. Tanı panelindeki ESPN takım xG satırları eksik alanları ve bağlantı durumunu gösterir. Gerçek xG sekmesinde veri olmayan maçlar — ile gösterilir. Kapsam lig ve maça göre değişebilir.
+
+## V4 • Süper Lig canlı xG
+
+Birincil kaynaklar maç xG değerini sağlamazsa Süper Lig için 365Scores kullanılır. Lig, başlama zamanı ve iki takım adının tekil eşleşmesi aranır. Maç ve takım kimlikleri, iki takımın Expected Goals alanları ve varsa karşılıklı Expected Goals Conceded kontrol edilir. Eksik veri sıfıra çevrilmez. Maç istatistikleri başlığından mevcut şut, isabet, korner, kart ve topa sahip olma bilgileri açılır. Aynı kaynaktaki artış bir sonraki yenilemeye kadar yeşil gösterilir. Tanı ekranında kullanılan kaynak ve değerler yer alır. Kaynakların erişilebilirliği ülkeden ülkeye değişebilir.

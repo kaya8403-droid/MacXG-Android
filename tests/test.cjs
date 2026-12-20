@@ -52,5 +52,18 @@ async function run(){
  await real(row);assert.equal(requests,2);
  row.state='end';assert.equal((await real(row)).source,'ESPN');await real(row);assert.equal(requests,4);
  row.state='pre';assert.equal(await real(row),null);assert.equal(requests,4);
+ const fixture={id:4764338,competitionId:78,startTime:'2026-12-20T13:30:00+03:00',homeCompetitor:{id:955,name:'Genclerbirligi'},awayCompetitor:{id:8891,name:'Corum FK'}};
+ const game={l:leagues[0],id:401888362,so:false,time:Date.parse(fixture.startTime),h:{name:'Gençlerbirliği'},a:{name:'Çorum FK'},state:'live'};
+ const ref=match365(game,[fixture]);
+ assert.equal(ref.h,955);assert.equal(match365(game,[fixture,fixture]),null);
+ assert.equal(match365({...game,time:game.time+60000},[fixture]),null);
+ assert.equal(match365({...game,h:game.a,a:game.h},[fixture]),null);
+ const obj={games:[{id:fixture.id}],statistics:[{competitorId:955,name:'Expected Goals',value:'1.53'},{competitorId:8891,name:'Expected Goals',value:'0.61'},{competitorId:955,name:'Expected Goals On Target',value:'0.83'}]};
+ assert.equal(parse365(ref,obj).total.toFixed(2),'2.14');
+ assert.equal(parse365(ref,{...obj,games:[{id:3}]}),null);
+ assert.equal(parse365(ref,{...obj,statistics:obj.statistics.slice(1)}),null);
+ assert.equal(parse365(ref,{...obj,statistics:[...obj.statistics,{competitorId:955,name:'Expected Goals Conceded',value:'0.52'}]}),null);
+ global.Native={get(url,id){window.__nativeCb(id,200,Buffer.from(JSON.stringify(url===scoreStats(ref.id)?obj:{games:[fixture]})).toString('base64'))}};
+ assert.equal((await real(game)).source,'365Scores');
  console.log('OK — tarih, formül, xG, sıralama, kanal, önbellek, köprü, ESPN yedeği');
 }

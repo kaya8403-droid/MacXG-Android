@@ -60,6 +60,8 @@ public final class MainActivity extends Activity {
                 || (host.equals("site.api.espn.com") && u.getPath().startsWith("/apis/"))
                 || (host.equals("sports.core.api.espn.com") && u.getPath().matches(
                     "/v2/sports/soccer/leagues/[a-z0-9.]+/events/[0-9]+/competitions/[0-9]+/competitors/[0-9]+/statistics"))
+                || (host.equals("webws.365scores.com") &&
+                    (u.getPath().equals("/web/games/allscores/") || u.getPath().equals("/web/game/stats/")))
                 || host.equals("a.espncdn.com");
             if (!ok || !"https".equals(u.getProtocol()) || u.getUserInfo()!=null || u.getPort()!=-1)
                 throw new IOException("Adres kapsam dışında");

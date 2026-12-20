@@ -242,7 +242,7 @@ function corePair(home,away){
  if((hc!==null&&Math.abs(hc-v.a)>.01)||(ac!==null&&Math.abs(ac-v.h)>.01))return null;
  return v;
 }
-async function real(m){
+async function primaryReal(m){
  if(!['live','end'].includes(m.state))return null;
  if(m.so||m.liveSource){
   const value=await sofaReal(m.liveSource||m);
@@ -256,11 +256,78 @@ async function real(m){
  if(stored){m.check='Önbellek';return stored}
  const [home,away]=await Promise.all(urls.map(url=>request(url)));
  const v=corePair(home.data,away.data);
+ m.numbers=Object.keys(statLabels).map(k=>[teamGoalStat(home.data,k),teamGoalStat(away.data,k)]);
  const detail=r=>r.code+' · '+r.bytes+' B · '+r.ms+' ms · '+(teamGoalStat(r.data,'expectedGoals')??'xG yok');
  m.check='Ev '+detail(home)+' / Dep '+detail(away);
  if(!v){
   if([home,away].every(r=>teamGoalStat(r.data,'expectedGoals')!==null))m.check+=' · Veriler uyuşmadı';
   return null;
  }
- return save(key,{...v,source:'ESPN'},m.state==='end'?0:90000);
+ return save(key,{...v,source:'ESPN',numbers:m.numbers},m.state==='end'?0:90000);
+}
+
+const statLabels={totalShots:'Şut',shotsOnTarget:'İsabetli şut',wonCorners:'Korner',yellowCards:'Sarı kart',redCards:'Kırmızı kart',possessionPct:'Topla oynama (%)'};
+const scoreHost='https://webws.365scores.com/web/';
+const scoreOptions='?appTypeId=5&langId=1&timezoneName=Europe/Istanbul&';
+const scoreDay=date=>scoreHost+'games/allscores/'+scoreOptions+'sports=1&competitions=78&startDate='+date+'&endDate='+date;
+const scoreStats=id=>scoreHost+'game/stats/'+scoreOptions+'games='+id;
+function match365(m,events){
+ if(!Array.isArray(events))return null;
+ const same=(x,y)=>typeof x==='string'&&typeof y==='string'&&teamKey(x)&&teamKey(x)===teamKey(y);
+ const found=events.filter(e=>e.competitionId===78&&Number.isSafeInteger(e.id)&&
+  Math.abs(Date.parse(e.startTime)-m.time)<60000&&same(m.h.name,e.homeCompetitor?.name)&&same(m.a.name,e.awayCompetitor?.name));
+ if(found.length!==1)return null;
+ const e=found[0];
+ return {id:e.id,h:e.homeCompetitor.id,a:e.awayCompetitor.id};
+}
+function parse365(event,obj){
+ if(!event||!Number.isSafeInteger(event.h)||!Number.isSafeInteger(event.a)||event.h===event.a||
+ !Array.isArray(obj?.statistics)||!Array.isArray(obj?.games)||!obj.games.some(g=>g.id===event.id))return null;
+ function value(id,name){
+  const found=obj.statistics.filter(s=>s.competitorId===id&&s.name===name&&(s.filterId==null||s.filterId===-1));
+  if(found.length!==1)return null;
+  return number(String(found[0].value).replace(/%$/,''));
+ }
+ const v=pair(value(event.h,'Expected Goals'),value(event.a,'Expected Goals'));
+ if(!v)return null;
+ const hc=value(event.h,'Expected Goals Conceded'),ac=value(event.a,'Expected Goals Conceded');
+ if((hc!==null&&Math.abs(hc-v.a)>.011)||(ac!==null&&Math.abs(ac-v.h)>.011))return null;
+ const numbers=['Total Shots','Shots On Target','Corners','Yellow Cards','Red Cards','Possession'].map(k=>[value(event.h,k),value(event.a,k)]);
+ return {...v,source:'365Scores',numbers};
+}
+async function extraReal(m){
+ const date=day(m.time).split('-').reverse().join('/');
+ const key='xg365/'+m.state+'/'+m.l[0]+'/'+m.so+'/'+m.id;
+ const old=read(key);
+ if(old){m.more='365Scores · Önbellek';return old}
+ const url=scoreDay(date);
+ let events=read(url);
+ const desc=r=>'HTTP '+r.code+' · '+r.bytes+' B · '+r.ms+' ms '+r.error;
+ if(!events){
+  const r=await request(url);
+  m.more='365Scores fikstür · '+desc(r);
+  if(!Array.isArray(r.data?.games))return null;
+  events=r.data.games.filter(e=>e.competitionId===78).map(e=>({id:e.id,competitionId:78,startTime:e.startTime,
+   homeCompetitor:{name:e.homeCompetitor?.name,id:e.homeCompetitor?.id},awayCompetitor:{name:e.awayCompetitor?.name,id:e.awayCompetitor?.id}}));
+  if(events.length)save(url,events,10*60000);
+ }
+ const event=match365(m,events);
+ if(!event){m.more=(m.more||'365Scores')+' · Kesin eşleşme yok';return null}
+ const response=await request(scoreStats(event.id));
+ const x=parse365(event,response.data);
+ m.more='365Scores '+event.id+' · '+desc(response)+(x?' · '+x.h+' + '+x.a:' · Doğrulanmış çift yok');
+ return x?save(key,x,m.state==='end'?0:90000):null;
+}
+async function real(m){
+ if(!['live','end'].includes(m.state))return null;
+ let result=await primaryReal(m);
+ if(!result&&m.l[0]===52)result=await extraReal(m);
+ if(result?.numbers)m.numbers=result.numbers;
+ if(result&&m.state==='live'){
+  const key='last/'+result.source+'/'+m.l[0]+'/'+m.id;
+  const old=read(key);
+  if(old!=null&&result.total-old>.005)m.increase=result.total-old;
+  save(key,result.total,3*hour);
+ }
+ return result;
 }

@@ -39,6 +39,19 @@ def sample(code,e):
         summary=read('Summary',root+code+'/summary?event='+str(e['id']))
         for side in summary.get('boxscore',{}).get('teams',[]):
             print('BOX',side['team']['displayName'],{s['name']:s.get('displayValue') for s in side.get('statistics',[]) if s['name'] in ['expectedGoals','totalShots','shotsOnTarget','wonCorners','yellowCards','redCards','possessionPct']})
+    if code=='tur.1':
+        local=datetime.datetime.fromisoformat(e['date'].replace('Z','+00:00')).astimezone(ZoneInfo('Europe/Istanbul'))
+        date=local.strftime('%d/%m/%Y')
+        base365='https://webws.365scores.com/web/'
+        opts='?appTypeId=5&langId=1&timezoneName=Europe/Istanbul&'
+        url=base365+'games/allscores/'+opts+'sports=1&competitions=78&startDate='+date+'&endDate='+date
+        events=[g for g in read('365 board',url).get('games',[]) if g.get('competitionId')==78]
+        responses[url]={'games':events}
+        for game in events:
+            start=datetime.datetime.fromisoformat(game['startTime'].replace('Z','+00:00'))
+            if abs((start-local).total_seconds())<60 and isinstance(game.get('id'),int):
+                stats=base365+'game/stats/'+opts+'games='+str(game['id'])
+                responses[stats]=read('365 stats',stats)
     result=subprocess.run(['node','checks/live.cjs'],input=json.dumps([code,e,responses]),text=True,capture_output=True,check=True)
     print(result.stdout,flush=True)
     return 'unavailable' not in result.stdout
