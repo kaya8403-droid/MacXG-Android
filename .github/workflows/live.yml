@@ -1,0 +1,36 @@
+name: Canlı xG kontrolü
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['checks/**', '.github/workflows/live.yml']
+permissions:
+  contents: read
+jobs:
+  first:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    outputs:
+      sample: ${{ steps.probe.outputs.sample }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: probe
+        run: |
+          python3 -u checks/live.py
+          if test -f selected.json; then echo "sample=$(cat selected.json)" >> "$GITHUB_OUTPUT"; fi
+  second:
+    needs: first
+    if: needs.first.outputs.sample != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - env:
+          SAMPLE: ${{ needs.first.outputs.sample }}
+        run: |
+          printf '%s' "$SAMPLE" > selected.json
+          python3 -u checks/live.py repeat
