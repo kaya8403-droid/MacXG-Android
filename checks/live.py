@@ -34,11 +34,28 @@ def sample(code,e):
         url=core+code+'/events/'+ids[0]+'/competitions/'+ids[1]+'/competitors/'+ids[2]+'/statistics'
         data=read('ESPN '+t['homeAway'],url)
         responses[url]=data
-        print(t['homeAway'],{s['name']:s.get('value') for g in data.get('splits',{}).get('categories',[]) for s in g['stats'] if s['name'] in ['expectedGoals','expectedGoalsConceded','totalShots']},flush=True)
+        print(t['homeAway'],{s['name']:s.get('value') for g in data.get('splits',{}).get('categories',[]) for s in g['stats'] if s['name'] in ['expectedGoals','expectedGoalsConceded','totalShots','shotsOnTarget','wonCorners','yellowCards','redCards','possessionPct']},flush=True)
+    if code=='tur.1':
+        summary=read('Summary',root+code+'/summary?event='+str(e['id']))
+        for side in summary.get('boxscore',{}).get('teams',[]):
+            print('BOX',side['team']['displayName'],{s['name']:s.get('displayValue') for s in side.get('statistics',[]) if s['name'] in ['expectedGoals','totalShots','shotsOnTarget','wonCorners','yellowCards','redCards','possessionPct']})
     result=subprocess.run(['node','checks/live.cjs'],input=json.dumps([code,e,responses]),text=True,capture_output=True,check=True)
     print(result.stdout,flush=True)
     return 'unavailable' not in result.stdout
 def candidates():
+    import unicodedata
+    def key(e):
+        return unicodedata.normalize('NFKD',e['name'].lower()).encode('ascii','ignore').decode()
+    games=board('tur.1')
+    for e in games:
+        print('TR',e['name'],e['status']['type'].get('shortDetail'))
+    preferred=[e for e in games if live(e) and 'corum' in key(e) and 'gencler' in key(e)]
+    if preferred:
+        yield 'tur.1',preferred[0]
+        return
+    for e in games:
+        if live(e):
+            yield 'tur.1',e
     # ESPN's combined scoreboard also includes games outside the app's ten leagues.
     active=[e for e in board('all') if live(e)]
     print('COUNT live',len(active))
