@@ -70,3 +70,11 @@ ESPN maç kimliği, müsabaka kimliği ve iki katılımcının kimlikleri fikst�
 ## V4 • Süper Lig canlı xG
 
 Birincil kaynaklar maç xG değerini sağlamazsa Süper Lig için 365Scores kullanılır. Lig, başlama zamanı ve iki takım adının tekil eşleşmesi aranır. Maç ve takım kimlikleri, iki takımın Expected Goals alanları ve varsa karşılıklı Expected Goals Conceded kontrol edilir. Eksik veri sıfıra çevrilmez. Maç istatistikleri başlığından mevcut şut, isabet, korner, kart ve topa sahip olma bilgileri açılır. Aynı kaynaktaki artış bir sonraki yenilemeye kadar yeşil gösterilir. Tanı ekranında kullanılan kaynak ve değerler yer alır. Kaynakların erişilebilirliği ülkeden ülkeye değişebilir.
+
+## V5 • GitHub yedeği
+
+Süper Lig için ESPN maç kimliğiyle eşleşen xG çiftleri macxg-data dalındaki günlük snapshots dosyalarında tutulur. Canlı ve tamamlanan maçlar ayrıdır. Her kayıtta yalnızca maç kimliği, ev ve deplasman xG değerleri ve ölçüm zamanı vardır. Telefon bilgileri gönderilmez. GitHub Actions Türkiye saatiyle 11.00–00.59 arasında beş dakikalık aralıklarla çalışacak şekilde ayarlanmıştır. Bir canlı maç varsa iki dakika arayla iki ek ölçüm dener. Zamanlamada gecikmeler olabilir.
+
+Telefonda önce normal kaynaklar denenir. 365Scores zaman aşımından sonra uygulama 15 dakika boyunca yeni doğrudan 365Scores çağrısı yapmadan GitHub yedeğine geçer. Yedekte on dakikadan eski canlı ölçüm kullanılmaz. Toplamın altında ölçüm saati gösterilir. Skor ve diğer sayılar ESPN'den gelir. Güncel çift yoksa Gerçek xG sekmesinde çizgi görünür.
+
+Bu depodaki GitHub adresleri uygulamaya sabitlenmiştir. Başka bir depoda çalıştırırken adresleri ve Java izin listesini güncelleyin ve macxg-data dalını oluşturun. Otomatik yayını durdurmak için Actions ekranından Süper Lig xG yedeği iş akışını devre dışı bırakın.

@@ -65,5 +65,27 @@ async function run(){
  assert.equal(parse365(ref,{...obj,statistics:[...obj.statistics,{competitorId:955,name:'Expected Goals Conceded',value:'0.52'}]}),null);
  global.Native={get(url,id){window.__nativeCb(id,200,Buffer.from(JSON.stringify(url===scoreStats(ref.id)?obj:{games:[fixture]})).toString('base64'))}};
  assert.equal((await real(game)).source,'365Scores');
+ const finish={...game,state:'end',id:501,time:Date.now()-7200000};
+ const ongoing={...finish,id:502,state:'live',time:Date.now()-600000};
+ const snap={live:{502:{h:0.18,a:0.23,at:Date.now()}},finished:{501:{h:3.77,a:1.03,at:Date.now()}}};
+ assert.equal(backupPair(ongoing,snap,Date.now()+601000),null);
+ assert.equal(backupPair({...ongoing,state:'end'},snap),null);
+ assert.equal(backupPair({...ongoing,so:true},snap),null);
+ assert.equal(backupPair(ongoing,{live:{502:{at:Date.now(),h:0,a:null}}}),null);
+ assert.equal(backupPair(ongoing,{live:{502:{at:Date.now(),h:0,a:0}}}).total,0);
+ let ghCalls=0;
+ memory.clear();backupReads.clear();skipDirectUntil=0;
+ global.Native={get(url,id){
+  if(url.startsWith(scoreHost))return window.__nativeCb(id,0,Buffer.from('SocketTimeoutException').toString('base64'));
+  ghCalls++;window.__nativeCb(id,200,Buffer.from(JSON.stringify(snap)).toString('base64'))
+ }};
+ assert.equal((await real(ongoing)).total.toFixed(2),'0.41');
+ assert.match(ongoing.more,/HTTP 0/);
+ assert.equal((await real(finish)).total.toFixed(2),'4.80');
+ assert.match(finish.backup,/GitHub/);
+ memory.clear();backupReads.clear();
+ global.Native={get(url,id){window.__nativeCb(id,url.startsWith(githubApi)?200:503,Buffer.from(JSON.stringify(snap)).toString('base64'))}};
+ assert.equal((await githubReal(finish)).total.toFixed(2),'4.80');
+ console.log('OK — GitHub yedeği, bağlantı zaman aşımı, eski veri, maç durumu ve ikinci adres');
  console.log('OK — tarih, formül, xG, sıralama, kanal, önbellek, köprü, ESPN yedeği');
 }

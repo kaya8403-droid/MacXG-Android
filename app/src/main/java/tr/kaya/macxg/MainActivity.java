@@ -62,10 +62,18 @@ public final class MainActivity extends Activity {
                     "/v2/sports/soccer/leagues/[a-z0-9.]+/events/[0-9]+/competitions/[0-9]+/competitors/[0-9]+/statistics"))
                 || (host.equals("webws.365scores.com") &&
                     (u.getPath().equals("/web/games/allscores/") || u.getPath().equals("/web/game/stats/")))
+                || (host.equals("raw.githubusercontent.com") && u.getPath().matches(
+                    "/kaya8403-droid/MacXG-Android/macxg-data/snapshots/[0-9]{4}-[0-9]{2}-[0-9]{2}[.]json"))
+                || (host.equals("api.github.com") && u.getPath().matches(
+                    "/repos/kaya8403-droid/MacXG-Android/contents/snapshots/[0-9]{4}-[0-9]{2}-[0-9]{2}[.]json"))
                 || host.equals("a.espncdn.com");
             if (!ok || !"https".equals(u.getProtocol()) || u.getUserInfo()!=null || u.getPort()!=-1)
                 throw new IOException("Adres kapsam dışında");
             c = (HttpURLConnection)u.openConnection();
+            if (host.equals("api.github.com")) {
+                c.setRequestProperty("Accept", "application/vnd.github.raw+json");
+                c.setRequestProperty("User-Agent", "MacXG-Android");
+            }
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(7500);
             c.setReadTimeout(10000);

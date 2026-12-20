@@ -33,7 +33,9 @@ jobs:
           node tests/ui.cjs
       - name: Veri kaynaklarının erişim durumu
         continue-on-error: true
-        run: python3 tests/network.py
+        run: |
+          node tests/backup.cjs
+          python3 tests/network.py
       - name: Android SDK 34 bileşenlerini hazırla
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"

@@ -318,10 +318,55 @@ async function extraReal(m){
  m.more='365Scores '+event.id+' · '+desc(response)+(x?' · '+x.h+' + '+x.a:' · Doğrulanmış çift yok');
  return x?save(key,x,m.state==='end'?0:90000):null;
 }
+const githubBase='https://raw.githubusercontent.com/kaya8403-droid/MacXG-Android/macxg-data/snapshots/';
+const githubApi='https://api.github.com/repos/kaya8403-droid/MacXG-Android/contents/snapshots/';
+const backupReads=new Map();
+function backupPair(m,obj,now=Date.now()){
+ if(m.so||m.l[0]!==52||!['live','end'].includes(m.state))return null;
+ const v=obj?.[m.state==='live'?'live':'finished']?.[m.id];
+ if(!v||!Number.isSafeInteger(v.at)||v.at<m.time||v.at>now+120000)return null;
+ if(m.state==='live'&&now-v.at>600000)return null;
+ if(![v.h,v.a].every(n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<100))return null;
+ return {...pair(v.h,v.a),source:'GitHub · 365Scores',at:v.at};
+}
+function backupRequest(url){
+ if(!backupReads.has(url))backupReads.set(url,request(url));
+ return backupReads.get(url);
+}
+async function githubReal(m){
+ if(m.so||m.l[0]!==52||!['live','end'].includes(m.state))return null;
+ const file=day(m.time)+'.json',key='backup5/'+file+'/'+m.state+'/'+m.id;
+ const saved=read(key);
+ const prior=backupPair(m,saved);
+ const urls=[githubBase+file+'?t='+Math.floor(Date.now()/120000),githubApi+file+'?ref=macxg-data'];
+ let best=prior;
+ const details=[];
+ for(const url of urls){
+  const r=await backupRequest(url);
+  const x=backupPair(m,r.data);
+  details.push('GitHub '+(url.startsWith(githubBase)?'dosya':'API')+' · HTTP '+r.code+' · '+r.bytes+' B · '+r.ms+' ms '+r.error+(x?'':' · Geçerli kayıt yok'));
+  if(x&&(!best||best.at<x.at)){
+   best=x;
+   save(key,r.data,m.state==='end'?0:600000);
+  }
+  if(x&&(m.state==='end'||Date.now()-x.at<300000))break;
+ }
+ m.backup=details.join('\n')+(best?'\nÖlçüm '+new Date(best.at).toLocaleTimeString('tr-TR',{timeZone:'Europe/Istanbul'})+' · '+best.h+' + '+best.a:'');
+ return best;
+}
+let skipDirectUntil=0;
+async function turkeyReal(m){
+ if(Date.now()>=skipDirectUntil){
+  const x=await extraReal(m);
+  if(x)return x;
+  if(m.more?.includes('HTTP 0 '))skipDirectUntil=Date.now()+900000;
+ }else m.more='365Scores · Zaman aşımından sonra yedek kullanılıyor';
+ return githubReal(m);
+}
 async function real(m){
  if(!['live','end'].includes(m.state))return null;
  let result=await primaryReal(m);
- if(!result&&m.l[0]===52)result=await extraReal(m);
+ if(!result&&m.l[0]===52)result=await turkeyReal(m);
  if(result?.numbers)m.numbers=result.numbers;
  if(result&&m.state==='live'){
   const key='last/'+result.source+'/'+m.l[0]+'/'+m.id;
