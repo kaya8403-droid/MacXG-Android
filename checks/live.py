@@ -39,29 +39,22 @@ def sample(code,e):
     print(result.stdout,flush=True)
     return 'unavailable' not in result.stdout
 def candidates():
-    seen=set()
-    for code in ['all','aus.1','aus.w.1','jpn.1','jpn.2','kor.1','chn.1','chn.2','idn.1','tha.1','ind.1','mys.1','vnm.1','hk.1','tur.1','tur.2','ita.1','eng.1','esp.1','ger.1','fra.1']:
-        events=board(code)
-        print('COUNT',code,len(events),sum(live(e) for e in events))
-        for e in events:
-            if not live(e):continue
-            league=code
-            if code=='all':
-                league=(e.get('leagues') or [{}])[0].get('slug') or 'all'
-                print('ACTIVE',e['name'],league,e['id'])
-                if not re.fullmatch('[a-z0-9.]+',league):continue
-            if (league,e['id']) in seen:continue
-            seen.add((league,e['id']))
-            yield league,e
+    # ESPN's combined scoreboard also includes games outside the app's ten leagues.
+    active=[e for e in board('all') if live(e)]
+    print('COUNT live',len(active))
+    for e in active:
+        if str(e.get('id','')).isdigit():
+            yield 'all',e
 target=pathlib.Path('selected.json')
 if len(sys.argv)==1:
     for n,(league,e) in enumerate(candidates()):
-        if n>=12:break
+        if n>=5:break
         start=time.time()
-        if sample(league,e):
+        found=sample(league,e)
+        if found or not target.exists():
             target.write_text(json.dumps([league,e['id'],start]))
-            break
-    if not target.exists():print('NO_LIVE_PAIR')
+        if found:break
+    if not target.exists():print('NO_LIVE_GAME')
 else:
     league,eid,start=json.loads(target.read_text())
     time.sleep(max(0,120-(time.time()-start)))
