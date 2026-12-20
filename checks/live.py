@@ -52,6 +52,8 @@ def sample(code,e):
             if abs((start-local).total_seconds())<60 and isinstance(game.get('id'),int):
                 stats=base365+'game/stats/'+opts+'games='+str(game['id'])
                 responses[stats]=read('365 stats',stats)
+                print('NAMES',game['homeCompetitor']['name'],game['awayCompetitor']['name'],game['id'])
+                print('XG',[(x['competitorId'],x['value'],x.get('filterId')) for x in responses[stats].get('statistics',[]) if x['name']=='Expected Goals'])
     result=subprocess.run(['node','checks/live.cjs'],input=json.dumps([code,e,responses]),text=True,capture_output=True,check=True)
     print(result.stdout,flush=True)
     return 'unavailable' not in result.stdout
@@ -62,6 +64,7 @@ def candidates():
     games=board('tur.1')
     for e in games:
         print('TR',e['name'],e['status']['type'].get('shortDetail'))
+        if e['status']['type'].get('state')=='post':sample('tur.1',e)
     preferred=[e for e in games if live(e) and 'corum' in key(e) and 'gencler' in key(e)]
     if preferred:
         yield 'tur.1',preferred[0]
@@ -69,6 +72,7 @@ def candidates():
     for e in games:
         if live(e):
             yield 'tur.1',e
+    if any(live(e) for e in games):return
     # ESPN's combined scoreboard also includes games outside the app's ten leagues.
     active=[e for e in board('all') if live(e)]
     print('COUNT live',len(active))
