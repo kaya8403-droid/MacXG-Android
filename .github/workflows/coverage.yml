@@ -1,0 +1,17 @@
+name: Süper Lig veri kontrolü
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['integration/**', '.github/workflows/coverage.yml']
+permissions:
+  contents: read
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 integration/coverage.py
