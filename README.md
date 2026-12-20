@@ -45,7 +45,7 @@ gradle :app:assembleDebug
 1. Tanı panelini açın. Süper Lig ve ESPN satırlarında HTTP kodu, bayt, süre ve varsa hata metnini kontrol edin. 0 bir HTTP yanıtı alınamadığını gösterir. Web satırı doğrudan HTML yanıtındaki başlığı okur. Gizli oturum, başlık yakalama veya tekrar kullanma yoktur. 403, 404 ya da boş liste görürseniz Tanı açıldıktan sonra testlerin bitmesini bekleyin. Kopyala ile sonucu veya ekran görüntüsünü gönderin.
 2. Dün, Bugün ve Yarın seçeneklerinde İstanbul tarihini kontrol edin. 00.00 civarı maçlar yalnız kendi günlerinde görünmeli. Her ligde komşu tarihler de sorgulanır. Başarılı ve boş bir yanıt tek başına hata sayılmaz. Eksik Sofascore yanıtında o ligde maç yoksa ESPN denenir.
 3. Akıllı sırada gerçek xG önceliklidir. Tahmini ve Gerçek sekmelerinde o türe ait değeri olmayan maçlar sona gider. Sıfır geçerli bir değerdir. Hiç değer yoksa lider seçilmez. Halkanın tam turu 5 xG'dir. Büyük değerler sayısal olarak aynen görünür.
-4. Sezon toplamları maç sayısına bölünür. Yenen xG için expectedGoalsAgainst veya expectedGoalsConceded aranır. Dört ortalamadan biri yoksa tüm hesap gol verisine döner. ~ bunu gösterir. Gol verisi de eksikse — görünür. ESPN gerçek xG sağlamaz. Bitmiş maçtaki tahmin güncel sezon ortalamalarından hesaplanır, geçmişte kaydedilmiş maç önü tahmini değildir.
+4. Sezon toplamları maç sayısına bölünür. Yenen xG için expectedGoalsAgainst veya expectedGoalsConceded aranır. Dört ortalamadan biri yoksa tüm hesap gol verisine döner. ~ bunu gösterir. Gol verisi de eksikse — görünür. ESPN maç takımlarının istatistiklerinde her iki expectedGoals alanı da varsa gerçek xG gösterilir. Bitmiş maçtaki tahmin güncel sezon ortalamalarından hesaplanır, geçmişte kaydedilmiş maç önü tahmini değildir.
 5. Canlı maçta uygulamayı açık tutun. Üstteki saatin ve Tanı isteklerinin yenilenmesini kontrol edin. Bitmiş gerçek xG süresiz, canlı xG 90 saniye, sezon 12 saat, yayın 6 saat, liste 115 saniye, küçük logolar 24 saat saklanır. Yenile düğmesi liste önbelleğini atlar. Depolama sınırına ulaşılırsa uyarı gösterilir.
 6. Uydu/TV ve Dijital etiketlerine bakın. Varsayılan yayın etiketi, verilen lig eşlemesinin kullanıldığını gösterir. Bu yayın maç bazında doğrulanmamıştır. Logo yoksa baş harf görünür.
 7. Sistem WebView bileşeni güncel olmalıdır. Eski Android sürümlerinin ilk WebView sürümleri yeni JavaScript ve CSS özelliklerini desteklemeyebilir.
@@ -62,3 +62,7 @@ gradle :app:assembleDebug
 ## Canlı liste v2
 
 Günlük fikstürden bağımsız canlı liste sorgusu yapılır. ESPN satırına Sofascore verisi yalnızca lig, başlangıç zamanı ve iki takımın sadeleştirilmiş adları tek bir eşleşme verirse eklenir. Tanı panelinde logo istekleri yer almaz. GitHub bağlantı testi gözlem amaçlıdır. Sonuç telefondan farklı olabilir.
+
+## V3 • Maç bazında takım xG
+
+ESPN maç kimliği, müsabaka kimliği ve iki katılımcının kimlikleri fikstürden okunur. Her iki takım için ayrı istatistik alınır. Yalnızca splits.categories[].stats[] içindeki expectedGoals değeri kullanılır. Rakibin expectedGoalsConceded verisi varsa karşılaştırılır. Fark 0,01 üzerindeyse veya bir takımın xG değeri yoksa gerçek toplam gösterilmez. Tanı panelindeki ESPN takım xG satırları eksik alanları ve bağlantı durumunu gösterir. Gerçek xG sekmesinde veri olmayan maçlar — ile gösterilir. Kapsam lig ve maça göre değişebilir.

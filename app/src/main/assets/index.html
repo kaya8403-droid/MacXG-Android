@@ -116,14 +116,14 @@ function card(m,i){
  '<div class="row"><span class="league">'+m.l[2]+'</span><span class="time">'+time+'</span></div>'+
  '<div class="teams"><div class="left">'+team(m.h,m)+team(m.a,m)+'</div><div class="ring"><div>'+total(v)+'<small>'+(real?'Gerçek':v?'Tahmini':'')+' xG</small></div></div></div>'+bar+
  '<div class="foot"><div class="channels"><b>Uydu/TV</b>'+esc(tvs[0])+'</div><div class="channels"><b>Dijital</b>'+esc(tvs[1])+'</div>'+
- '<div class="note">'+(m.so?'Sofascore':m.liveSource?'ESPN + Sofascore':'ESPN')+(tvs[2]?' · Varsayılan yayın':'')+(m.state==='end'?' · Maç sonu':'')+'</div></div></article>';
+ '<div class="note">'+(m.so?'Sofascore':m.liveSource?'ESPN + Sofascore':'ESPN')+(m.real?' · Gerçek xG ('+m.real.source+')':m.pred?.approx?' · Gol ortalaması':'')+(tvs[2]?' · Varsayılan yayın':'')+(m.state==='end'?' · Maç sonu':'')+'</div></div></article>';
 }
 function render(){
  const list=sorted(rows,mode);
  $('count').textContent=loading&&!list.length?'–':list.length;
  $('live').textContent=list.filter(m=>m.state==='live').length;
  $('max').textContent=list.length?total(metric(list[0],mode)):'—';
- $('status').textContent=[summary,loading?'Güncelleniyor…':'',cacheWarning].filter(Boolean).join(' · ');
+ $('status').textContent=[summary,rows.length?rows.filter(m=>m.real).length+' gerçek xG':'',loading?'Güncelleniyor…':'',cacheWarning].filter(Boolean).join(' · ');
  $('cards').innerHTML=list.length?list.map(card).join(''):loading?'<div class="card skeleton"></div>'.repeat(3):
  '<div class="card">'+(summary.includes('eksik')?'Liste tam alınamadı. Tanı ekranını kontrol edin.':'Seçili günde maç bulunamadı.')+'</div>';
 }
@@ -157,9 +157,9 @@ async function load(refresh=false){
   function redraw(){
    if(!scheduled){scheduled=true;setTimeout(()=>{scheduled=false;if(epoch===token)render()},180)}
   }
-  await workers(sorted(rows,0),3,async m=>{
+  await workers(rows.slice().sort((a,b)=>Number(b.state==='live')-Number(a.state==='live')),3,async m=>{
    if(epoch!==token)return;
-   await Promise.all([real(m.liveSource||m).then(x=>{m.real=x;redraw()}),prediction(m).then(x=>{m.pred=x;redraw()}),tv(m.liveSource||m).then(x=>{m.tv=x;redraw()})]);
+   await Promise.all([real(m).then(x=>{m.real=x;redraw()}),prediction(m).then(x=>{m.pred=x;redraw()}),tv(m.liveSource||m).then(x=>{m.tv=x;redraw()})]);
   });
   if(epoch!==token)return;
   await workers(matches,2,async m=>{
@@ -182,7 +182,7 @@ async function diagnose(){
  const seq=++diagRun,log=[],d=selected;
  $('mask').hidden=false;$('copy').textContent='Kopyala';
  function print(s){log.push(s);if(seq===diagRun)$('report').textContent=log.join('\n\n')}
- print('Maç xG · Canlı liste v2 · '+d+' · '+clock(Date.now())+' TSİ\nHTTP 0 = bağlantı hatası\nDoğrudan Java bağlantısı. Gizli sayfa ve başlık tekrarı yok.');
+ print('Maç xG · Takım xG v3 · '+d+' · '+clock(Date.now())+' TSİ\nHTTP 0 = bağlantı hatası\nDoğrudan Java bağlantısı. Gizli sayfa ve başlık tekrarı yok.');
  const snapshot=historyLog.filter(r=>r.code!==200||r.url.includes('statistics')).slice(0,10);
  const probe=async()=>{
   const r=await request('https://www.sofascore.com/tr','text',true);
@@ -200,12 +200,15 @@ async function diagnose(){
  const shown=rows.filter(m=>m.state==='live');
  print('Ekranda '+rows.length+' maç · '+shown.length+' canlı · '+rows.filter(m=>m.real).length+' gerçek xG · '+rows.filter(m=>m.pred?.approx).length+' gol ortalaması\n'+
  shown.slice(0,8).map(m=>m.h.name+' – '+m.a.name+' · '+(m.so||m.liveSource?'Sofascore eşleşti':'Yalnız ESPN')+' · Gerçek '+total(m.real)+' · Tahmin '+total(m.pred)).join('\n'));
+ const checked=rows.filter(m=>m.check);
+ if(checked.length)print('ESPN takım xG · '+checked.filter(m=>m.real).length+'/'+checked.length+' maç\n'+
+  checked.sort((a,b)=>Number(b.state==='live')-Number(a.state==='live')).slice(0,25).map(m=>m.h.name+' – '+m.a.name+' · '+total(m.real)+'\n'+m.check).join('\n'));
  const live=feed.find(m=>day(m.time)===d)||rows.find(m=>m.so&&m.state==='live')||feed[0]||(Array.isArray(events)&&events.find(e=>e.status?.type==='inprogress'));
  if(live){
   const r=await request(statsUrl(live.id),'json',true),v=actual(r.data);
   print(line('Canlı maç '+(live.h?live.h.name+' – '+live.a.name:live.id),r,v?'xG '+total(v):r.code===200?'expectedGoals bulunamadı':'İstatistik alınamadı'));
- }else print('Canlı xG · Test edilebilir Sofascore maçı yok. İstek yapılmadı.');
- print('Son hatalar ve istatistik istekleri ('+snapshot.length+')\n'+snapshot.map(r=>line(r.url.replace(S,'SS').replace(E,'ESPN/'),r)).join('\n'));
+ }else print('Sofascore · Canlı istatistik için maç kimliği yok.');
+ print('Son hatalar ve istatistik istekleri ('+snapshot.length+')\n'+snapshot.map(r=>line(r.url.replace(coreRoot,'ESPN takım/').replace(S,'SS').replace(E,'ESPN/'),r)).join('\n'));
 }
 $('diag').onclick=()=>diagnose().catch(e=>$('report').textContent+='\n'+e.message);
 $('close').onclick=()=>{$('mask').hidden=true;diagRun++};

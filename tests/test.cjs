@@ -40,5 +40,17 @@ async function run(){
  assert.equal(integrateLive(r.matches,[{...feed[0],h:{name:'Başka'}}],'2026-12-19').unmatched,1);
  global.Native={get(url,id){window.__nativeCb(id,204,'')}};
  const empty=await request(liveUrl);assert.equal(empty.code,204);assert.equal(empty.bytes,0);assert.match(empty.error,/boş/);
+ const data=(x,y)=>({splits:{categories:[{stats:[{name:'expectedGoalsOnTarget',value:8},{name:'expectedGoals',value:x},{name:'expectedGoalsConceded',value:y}]}]}});
+ assert.equal(corePair(data(null,1),data(1,0)),null);
+ assert.equal(corePair(data(2,1),data(1,0)),null);
+ assert.equal(corePair({leaders:[{name:'expectedGoals',value:2}]},data(1,2)),null);
+ assert.deepEqual(corePair(data(0,1),data(1,0)),pair(0,1));
+ const row={...r.matches[0],competition:99,h:{id:1,competitor:1},a:{id:2,competitor:2},liveSource:null};
+ let requests=0;
+ global.Native={get(url,id){requests++;const args=url.includes('/competitors/1/')?[3.169,.931]:[.931,3.169];window.__nativeCb(id,200,Buffer.from(JSON.stringify(data(...args))).toString('base64'))}};
+ assert.equal((await real(row)).total.toFixed(2),'4.10');
+ await real(row);assert.equal(requests,2);
+ row.state='end';assert.equal((await real(row)).source,'ESPN');await real(row);assert.equal(requests,4);
+ row.state='pre';assert.equal(await real(row),null);assert.equal(requests,4);
  console.log('OK — tarih, formül, xG, sıralama, kanal, önbellek, köprü, ESPN yedeği');
 }

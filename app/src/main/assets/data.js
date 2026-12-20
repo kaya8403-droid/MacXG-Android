@@ -110,7 +110,7 @@ function parseEvent(e,l,so){
  const team=side=>{
   const t=teams.find(x=>x.homeAway===side),a=so?e[side+'Team']:t?.team;
   if(!a?.id)return null;
-  return {id:a.id,name:a.name&&so?a.name:a.displayName||a.name||'?',logo:so?S+'/team/'+a.id+'/image':a.logo,
+  return {id:a.id,competitor:so?null:t.id,name:a.name&&so?a.name:a.displayName||a.name||'?',logo:so?S+'/team/'+a.id+'/image':a.logo,
    score:so?e[side+'Score']?.current:t?.score?.displayValue??t?.score};
  };
  const h=team('home'),a=team('away'),time=so?e.startTimestamp*1000:Date.parse(e.date);
@@ -118,7 +118,7 @@ function parseEvent(e,l,so){
  const type=so?e.status?.type:e.status?.type?.state;
  const state=['inprogress','in','halftime'].includes(type)?'live':['finished','post'].includes(type)?'end':
  ['notstarted','pre'].includes(type)?'pre':'other';
- return {id:e.id,l,so,time,h,a,state,season:e.season?.id,detail:so?e.status?.description:e.status?.type?.shortDetail};
+ return {id:e.id,competition:c?.id,l,so,time,h,a,state,season:e.season?.id,detail:so?e.status?.description:e.status?.type?.shortDetail};
 }
 async function fixtures(l,date,refresh,report){
  const ds=[date,shift(date,-1),shift(date,1)];
@@ -167,7 +167,7 @@ async function tv(m){
  const names=await Promise.all((ids||[]).map(id=>cached(S+'/tv/channel/'+(id.id||id)+'/schedule',6*hour,j=>j.channel?.name)));
  return channels([...new Set(names.filter(Boolean))],m.l);
 }
-async function real(m){
+async function sofaReal(m){
  if(!m.so||!['end','live'].includes(m.state))return null;
  const url=statsUrl(m.id),key=m.state+url;
  const old=read(key);if(old)return old;
@@ -217,4 +217,50 @@ function integrateLive(rows,events,date){
   added++;
  }
  return {added,unmatched};
+}
+
+const coreRoot='https://sports.core.api.espn.com/v2/sports/soccer/leagues/';
+function teamStatsUrl(m,t){
+ const ids=[m.id,m.competition,t.competitor];
+ if(!ids.every(x=>/^\d+$/.test(String(x))))return null;
+ return coreRoot+m.l[1]+'/events/'+ids[0]+'/competitions/'+ids[1]+'/competitors/'+ids[2]+'/statistics';
+}
+function teamGoalStat(data,key){
+ const groups=data?.splits?.categories;
+ if(!Array.isArray(groups))return null;
+ for(const group of groups){
+  if(!Array.isArray(group.stats))continue;
+  const s=group.stats.find(item=>item?.name===key);
+  if(s)return number(s.value);
+ }
+ return null;
+}
+function corePair(home,away){
+ const v=pair(teamGoalStat(home,'expectedGoals'),teamGoalStat(away,'expectedGoals'));
+ if(!v)return null;
+ const hc=teamGoalStat(home,'expectedGoalsConceded'),ac=teamGoalStat(away,'expectedGoalsConceded');
+ if((hc!==null&&Math.abs(hc-v.a)>.01)||(ac!==null&&Math.abs(ac-v.h)>.01))return null;
+ return v;
+}
+async function real(m){
+ if(!['live','end'].includes(m.state))return null;
+ if(m.so||m.liveSource){
+  const value=await sofaReal(m.liveSource||m);
+  if(value)return {...value,source:'Sofascore'};
+  if(m.so)return null;
+ }
+ const urls=[teamStatsUrl(m,m.h),teamStatsUrl(m,m.a)];
+ if(urls.includes(null)||urls[0]===urls[1])return null;
+ const key='core3/'+m.state+'/'+m.l[1]+'/'+m.id+'/'+m.competition+'/'+m.h.id+'/'+m.a.id;
+ const stored=read(key);
+ if(stored){m.check='Önbellek';return stored}
+ const [home,away]=await Promise.all(urls.map(url=>request(url)));
+ const v=corePair(home.data,away.data);
+ const detail=r=>r.code+' · '+r.bytes+' B · '+r.ms+' ms · '+(teamGoalStat(r.data,'expectedGoals')??'xG yok');
+ m.check='Ev '+detail(home)+' / Dep '+detail(away);
+ if(!v){
+  if([home,away].every(r=>teamGoalStat(r.data,'expectedGoals')!==null))m.check+=' · Veriler uyuşmadı';
+  return null;
+ }
+ return save(key,{...v,source:'ESPN'},m.state==='end'?0:90000);
 }

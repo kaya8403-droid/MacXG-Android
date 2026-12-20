@@ -31,62 +31,23 @@ for i in ids[:2]:
         break
 
 
-# Check a live ESPN match first, otherwise a completed fixture, without
-# treating an estimate, a shot count or missing data as measured xG.
-def inspect_summary(league,board):
-    import re
-    events=board.get('events',[])
-    fixture=next((e for state in ('in','post') for e in events
-                  if e.get('status',{}).get('type',{}).get('state')==state),None)
-    if not fixture:
-        print('Detail unavailable',league)
-        return
-    eid=str(fixture.get('id',''))
-    if not eid.isdigit():
-        return
-    print('Fixture',league,eid,fixture.get('name'),fixture['status']['type']['state'])
-    obj=read('Summary '+league,root+league+'/summary?event='+eid)
-    if not obj:
-        return
-    def walk(x,path=''):
-        if isinstance(x,dict):
-            for key,value in x.items():
-                if re.search(r'expected[ _-]*goals?|^xg$',key,re.I):
-                    print('xG key',path,key,str(value)[:50])
-                if isinstance(value,str) and re.fullmatch(r'expected[ _-]*goals?(?: \(xG\))?|xg',value,re.I):
-                    print('xG label',path,key,value,x.get('displayValue'))
-                if isinstance(value,(list,dict)):
-                    walk(value,path+'/'+key)
-        elif isinstance(x,list):
-            for i,item in enumerate(x):
-                walk(item,path+'/'+str(i))
-    walk(obj)
-    for team in obj.get('boxscore',{}).get('teams',[]):
-        stats=team.get('statistics',[])
-        print('Team stats',team.get('team',{}).get('displayName'),
-              ','.join(str(t.get('name')) for t in stats))
+import subprocess
 root='https://site.api.espn.com/apis/site/v2/sports/soccer/'
-# Yesterday's results are available even before the first kickoff today.
-def check_teams(league, board):
-    events=board.get('events',[])
-    e=next((m for m in events if m.get('status',{}).get('type',{}).get('state')=='post'),None)
-    if not e:
-        return
-    print('Finished',e['name'],e['id'])
+core='https://sports.core.api.espn.com/v2/sports/soccer/leagues/'
+def test_game(league,e):
     c=e['competitions'][0]
+    responses={}
     for t in c['competitors']:
         ids=[str(x) for x in (e['id'],c['id'],t['id'])]
-        if not all(x.isdigit() for x in ids):continue
-        url='https://sports.core.api.espn.com/v2/sports/soccer/leagues/'+league+'/events/'+ids[0]+'/competitions/'+ids[1]+'/competitors/'+ids[2]+'/statistics'
-        data=read('Core '+t['homeAway'],url)
-        print('Structure',list(data.keys()))
-        for category in data.get('splits',{}).get('categories',[]):
-            print('Stats',category.get('name'),[s.get('name') for s in category.get('stats',[])])
-            for stat in category.get('stats',[]):
-                if 'expected' in str(stat.get('name')).lower():
-                    print('Expected',t['team']['displayName'],stat)
+        if not all(x.isdigit() for x in ids):return
+        url=core+league+'/events/'+ids[0]+'/competitions/'+ids[1]+'/competitors/'+ids[2]+'/statistics'
+        responses[url]=read('ESPN '+t['homeAway'],url)
+    subprocess.run(['node','tests/replay.cjs'],input=json.dumps([league,e,responses]),text=True,check=True)
 yesterday=today-datetime.timedelta(days=1)
-for league in ('ita.1','tur.1','eng.1'):
+for league in ('ita.1','tur.1','eng.1','esp.1','ger.1','fra.1'):
     board=read('Board '+league,root+league+'/scoreboard?dates='+yesterday.strftime('%Y%m%d'))
-    inspect_summary(league,board)
-    check_teams(league,board)
+    finished=[m for m in board.get('events',[]) if m.get('status',{}).get('type',{}).get('state')=='post']
+    for m in finished[:1]:
+        test_game(league,m)
+    for m in finished[1:]:
+        if str(m.get('id'))=='401874813':test_game(league,m)
